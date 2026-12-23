@@ -6,7 +6,7 @@ export interface View {
 
 /** The part of the world the canvas shows, and the mouse, touch and keyboard input that moves it. */
 export class Viewport {
-  private readonly initialMinCellSize = 1.5;
+  private readonly initialMinCellSize = 0.5;
   private readonly initialMaxCellSize = 2.5;
   cellSize = this.initialMinCellSize + Math.random() * (this.initialMaxCellSize - this.initialMinCellSize);
   // Zoomed out a block of 2000 cells is at least 16 px: further out, going over every block in view takes too long.
