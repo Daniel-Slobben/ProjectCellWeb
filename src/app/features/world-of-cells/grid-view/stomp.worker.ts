@@ -14,14 +14,17 @@ export type SocketEvent =
 
 let stomp: RxStomp | undefined;
 let workers = 1;
+let lifecycle = Promise.resolve();
 
 globalThis.onmessage = (e: MessageEvent<SocketCommand>) => {
   const command = e.data;
   switch (command.type) {
     case 'activate':
-      workers = command.workers;
-      stomp ??= createStomp(command.brokerURL);
-      stomp.activate();
+      lifecycle = lifecycle.then(() => {
+        workers = command.workers;
+        stomp ??= createStomp(command.brokerURL);
+        stomp.activate();
+      });
       break;
     case 'publish':
       // Dropped while disconnected: every new connection sends the whole block list again.
@@ -29,7 +32,7 @@ globalThis.onmessage = (e: MessageEvent<SocketCommand>) => {
       break;
     case 'deactivate':
       // Without a closing handshake, which a dead socket would never finish.
-      void stomp?.deactivate({force: true});
+      lifecycle = lifecycle.then(() => stomp?.deactivate({force: true}));
       break;
   }
 };

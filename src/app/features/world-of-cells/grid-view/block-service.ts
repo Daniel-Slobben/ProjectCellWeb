@@ -107,6 +107,7 @@ export class BlockService implements OnDestroy {
   }
 
   public disconnect(): void {
+    this.teardownSession();
     this.sendToSocket({type: 'deactivate'});
   }
 
@@ -189,7 +190,10 @@ export class BlockService implements OnDestroy {
 
   private onWorkerResults(batchId: number, results: WorkerResult[]): void {
     const batch = this.pendingBatches.find((b) => b.id === batchId);
-    if (!batch) return;
+    if (!batch) {
+      for (const r of results) r.bitmap?.close();
+      return;
+    }
 
     batch.results.push(...results);
     batch.pending--;
@@ -231,11 +235,20 @@ export class BlockService implements OnDestroy {
   }
 
   private dropDelayed(drop: (key: string) => boolean): void {
-    this.delayedBorders = this.delayedBorders.map((batch) => batch.filter((r) => {
-      if (!drop(getKey(r.x, r.y))) return true;
-      r.bitmap?.close();
-      return false;
-    }));
+    this.delayedBorders = this.delayedBorders
+      .map((batch) => batch.filter((r) => {
+        if (!drop(getKey(r.x, r.y))) return true;
+        r.bitmap?.close();
+        return false;
+      }))
+      .filter((batch) => batch.length > 0);
+  }
+
+  private tileInView(tileX: number, tileY: number): boolean {
+    const view = this.view;
+    if (!view) return false;
+    const left = tileX * tileBlocks, top = tileY * tileBlocks;
+    return left <= view.maxX && left + tileBlocks > view.minX && top <= view.maxY && top + tileBlocks > view.minY;
   }
 
   private applyResults(results: WorkerResult[]): void {
@@ -246,29 +259,34 @@ export class BlockService implements OnDestroy {
 
       if (tile) {
         this.tiles.get(key)?.bitmap.close();
-        if (bitmap) this.tiles.set(key, {bitmap, present: present!});
-        else this.tiles.delete(key);
+        if (bitmap && this.tileInView(x, y)) {
+          this.tiles.set(key, {bitmap, present: present!});
+        } else {
+          bitmap?.close();
+          this.tiles.delete(key);
+        }
         continue;
       }
 
       if (error) {
-        this.resend.add(key);
+        if (!this.sectors && this.activeBlocks.has(key)) this.resend.add(key);
         continue;
       }
 
       this.blockData.get(key)?.close();
-      this.blockData.set(key, bitmap);
+      if (bitmap && !this.sectors && this.activeBlocks.has(key)) {
+        this.blockData.set(key, bitmap);
+      } else {
+        bitmap?.close();
+        this.blockData.delete(key);
+      }
     }
     if (this.resend.size > 0) this.schedulePublish();
   }
 
-  setSectors(sectors: boolean): void {
-    if (sectors === this.sectors) return;
+  updateVisible(view: BlockRange, visibleKeys: Set<string>, sectors = this.sectors): void {
     this.sectors = sectors;
-    this.schedulePublish();
-  }
-
-  updateVisible(view: BlockRange, visibleKeys: Set<string>): void {
+    this.view = view;
     for (const [key, bitmap] of this.blockData) {
       if (!visibleKeys.has(key)) {
         bitmap?.close();
@@ -277,8 +295,7 @@ export class BlockService implements OnDestroy {
     }
     for (const [key, tile] of this.tiles) {
       const [x, y] = key.split('/').map(Number);
-      const left = x * tileBlocks, top = y * tileBlocks;
-      if (left > view.maxX || left + tileBlocks <= view.minX || top > view.maxY || top + tileBlocks <= view.minY) {
+      if (!this.tileInView(x, y)) {
         tile.bitmap.close();
         this.tiles.delete(key);
       }
@@ -286,7 +303,6 @@ export class BlockService implements OnDestroy {
     this.dropDelayed((key) => !visibleKeys.has(key));
 
     this.activeBlocks = new Set(visibleKeys);
-    this.view = view;
     this.schedulePublish();
   }
 

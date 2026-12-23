@@ -83,7 +83,10 @@ async function decodeBatch(type: string, payload: any, results: any[]): Promise<
     publishedSectors = payload.sectors;
     for (const key of sectorBlocks.keys()) {
       const [x, y] = key.split('/').map(Number);
-      if (!inPublishedView(x, y)) sectorBlocks.delete(key);
+      if (!inPublishedView(x, y)) {
+        sectorBlocks.delete(key);
+        changedTiles.add(tileOf(key));
+      }
     }
     for (const key of [...blocks.keys(), ...earlyBorders.keys()]) {
       const [x, y] = key.split('/').map(Number);

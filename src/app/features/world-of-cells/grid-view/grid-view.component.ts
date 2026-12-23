@@ -38,6 +38,7 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
   // Visited views; Previous and Next step through them and fetch a new viewport past either end.
   private readonly views: View[] = [];
   private viewIndex = 0;
+  private stepping = false;
   private recentViewports: Coordinates[] = [];
   private ctx!: CanvasRenderingContext2D;
   private pixelRatioQuery?: MediaQueryList;
@@ -96,6 +97,7 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
         this.blockService.tickMs = settings.targetSpeed;
         this.goToViewport(settings.viewport);
         this.blockService.setBlockSize(settings.blockSize);
+        this.updateVisibleBlocks();
         // A hidden page connects once it is visible.
         if (!document.hidden) this.blockService.connect();
       });
@@ -110,17 +112,24 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    this.httpClient.post<Coordinates>('/gen-api/viewport', this.recentViewports).subscribe((viewport) => {
-      this.saveView();
-      this.goToViewport(viewport);
-      if (step === 1) {
-        this.views.push(this.viewport.view);
-        this.viewIndex = this.views.length - 1;
-      } else {
-        this.views.unshift(this.viewport.view);
-        this.viewIndex = 0;
-      }
-    });
+    if (this.stepping) return;
+    this.stepping = true;
+    this.httpClient.post<Coordinates>('/gen-api/viewport', this.recentViewports)
+      .pipe(timeout(this.requestTimeoutMs), finalize(() => this.stepping = false))
+      .subscribe({
+        next: (viewport) => {
+          this.saveView();
+          this.goToViewport(viewport);
+          if (step === 1) {
+            this.views.push(this.viewport.view);
+            this.viewIndex = this.views.length - 1;
+          } else {
+            this.views.unshift(this.viewport.view);
+            this.viewIndex = 0;
+          }
+        },
+        error: () => {},
+      });
   }
 
   private goToViewport(viewport: Coordinates): void {
@@ -149,7 +158,7 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
     }
     if (hiddenFor > this.newViewportAfterHiddenMs) {
       // Connect once there, or the old view's blocks are requested first.
-      this.jumpToInterestingViewport(() => this.blockService.connect());
+      this.jumpToInterestingViewport(() => { if (!document.hidden) this.blockService.connect(); });
     } else {
       this.blockService.connect();
     }
@@ -211,10 +220,11 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
     const {cellOffsetX, cellOffsetY, cellSize, width, height} = this.viewport;
     this.ctx.clearRect(0, 0, width, height);
 
-    const requestBottomX = Math.floor(cellOffsetX % this.blockSize) < this.blockSize / 2 ? 1 : 0;
-    const requestTopX = Math.floor(cellOffsetX % this.blockSize) < this.blockSize / 2 ? 1 : 0;
-    const requestBottomY = Math.floor(cellOffsetY % this.blockSize) < this.blockSize / 2 ? 1 : 0;
-    const requestTopY = Math.floor(cellOffsetY % this.blockSize) < this.blockSize / 2 ? 1 : 0;
+    const mod = (v: number) => ((v % this.blockSize) + this.blockSize) % this.blockSize;
+    const requestBottomX = mod(cellOffsetX) < this.blockSize / 2 ? 1 : 0;
+    const requestTopX = mod(cellOffsetX + width / cellSize) >= this.blockSize / 2 ? 1 : 0;
+    const requestBottomY = mod(cellOffsetY) < this.blockSize / 2 ? 1 : 0;
+    const requestTopY = mod(cellOffsetY + height / cellSize) >= this.blockSize / 2 ? 1 : 0;
 
     this.drawnGeneration = this.blockService.getGeneration();
     this.drawnVersion = this.viewport.version;
@@ -250,13 +260,16 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
     // at 1 px is as fine on either. A big screen switches earlier, once the view holds 350 blocks: with the ring that
     // stays under the backend's max-cell-blocks of 600. Back to cells a bit above that, so zooming around it does not
     // switch back and forth.
+    const view = {
+      minX: startBlockX - requestBottomX, maxX: endBlockX + requestTopX,
+      minY: startBlockY - requestBottomY, maxY: endBlockY + requestTopY,
+    };
     const budgetPixels = Math.sqrt(width * height / this.maxCellBlocks) * this.sectorSize / this.blockSize;
     const sectorPixels = cellSize * this.sectorSize, switchPixels = Math.max(1, budgetPixels);
-    if (sectorPixels <= switchPixels) this.blockService.setSectors(true);
-    else if (sectorPixels > 1.1 * switchPixels) this.blockService.setSectors(false);
-    this.blockService.updateVisible({
-      minX: startBlockX - requestBottomX, maxX: endBlockX + requestTopX, minY: startBlockY - requestBottomY, maxY: endBlockY + requestTopY,
-    }, currentVisibleBlocks);
+    let sectors = this.blockService.sectors;
+    if (sectorPixels <= switchPixels) sectors = true;
+    else if (sectorPixels > 1.1 * switchPixels) sectors = false;
+    this.blockService.updateVisible(view, currentVisibleBlocks, sectors);
     const devicePixelsPerCell = this.devicePixelsPerCell();
     this.blockService.setRendering({
       poolFactor: this.poolFactorFor(devicePixelsPerCell), sectorPoolFactor: this.poolFactorFor(devicePixelsPerCell * this.sectorSize),
