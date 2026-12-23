@@ -170,6 +170,7 @@ export class BlockService implements OnDestroy {
   }
 
   private postBatch(messages: ({type: string, data?: BlockPosition[], frame?: ArrayBuffer, view?: BlockRange, sectors?: boolean} | null)[]): void {
+    if (this.workers.length === 0) return;
     const batchId = ++this.lastBatchId;
     const batch: PendingBatch = {id: batchId, pending: 0, results: []};
 

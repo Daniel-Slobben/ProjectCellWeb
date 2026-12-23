@@ -41,10 +41,10 @@ function createStomp(brokerURL: string): RxStomp {
   const rxStomp = new RxStomp();
   // A socket that stops passing data without closing, as after a phone's standby, is dropped after 2 × 2 s without a
   // message. Ticks come far more often than that, so the server's heartbeats only cover a session without blocks.
-  // Retries wait 0.5 s, doubling up to 8 s, so a restarting server isn't flooded by every client at once.
+  // Retries wait 1 s, doubling up to 8 s, so a restarting server isn't flooded by every client at once.
   rxStomp.configure({
-    brokerURL, heartbeatIncoming: 2000, heartbeatOutgoing: 5000, connectionTimeout: 5000,
-    reconnectDelay: 500, reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL, maxReconnectDelay: 8000,
+    brokerURL, heartbeatIncoming: 2000, heartbeatOutgoing: 5000,
+    reconnectDelay: 1000, reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL, maxReconnectDelay: 8000,
     discardWebsocketOnCommFailure: true,
   });
   rxStomp.connected$.subscribe(() => post({type: 'connected'}));
