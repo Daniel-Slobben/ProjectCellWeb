@@ -102,7 +102,7 @@ export class BlockService implements OnDestroy {
 
   // The socket reconnects by itself until disconnect() is called.
   public connect(): void {
-    if (this.blockSize === 0 || !navigator.onLine) return;
+    if (this.blockSize === 0) return;
     this.sendToSocket({type: 'activate', brokerURL: BlockService.brokerUrl('/ws'), workers: this.workerCount});
   }
 

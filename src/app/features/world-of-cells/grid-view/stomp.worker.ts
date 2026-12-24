@@ -39,6 +39,7 @@ globalThis.onmessage = (e: MessageEvent<SocketCommand>) => {
 
 function createStomp(brokerURL: string): RxStomp {
   const rxStomp = new RxStomp();
+  let firstConnect = true;
   // A socket that stops passing data without closing, as after a phone's standby, is dropped after 2 × 2 s without a
   // message. Ticks come far more often than that, so the server's heartbeats only cover a session without blocks.
   // Retries wait 1 s, doubling up to 8 s, so a restarting server isn't flooded by every client at once.
@@ -46,11 +47,30 @@ function createStomp(brokerURL: string): RxStomp {
     brokerURL, heartbeatIncoming: 2000, heartbeatOutgoing: 5000,
     reconnectDelay: 1000, reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL, maxReconnectDelay: 8000,
     discardWebsocketOnCommFailure: true,
+    beforeConnect: async () => {
+      if (firstConnect) {
+        firstConnect = false;
+        return;
+      }
+      await waitUntilReachable(rxStomp);
+    },
   });
   rxStomp.connected$.subscribe(() => post({type: 'connected'}));
   // The server routes this to our own session; RxStomp subscribes again on every new connection.
   rxStomp.watch('/user/queue/blocks').subscribe(onMessage);
   return rxStomp;
+}
+
+async function waitUntilReachable(rxStomp: RxStomp): Promise<void> {
+  for (let delay = 1000; rxStomp.active; delay = Math.min(delay * 2, 8000)) {
+    try {
+      const response = await fetch('/gen-api/settings', {method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000)});
+      if (response.ok) return;
+    } catch {
+    }
+    if (!rxStomp.active) return;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
 }
 
 function post(event: SocketEvent, transfer: ArrayBuffer[] = []): void {
