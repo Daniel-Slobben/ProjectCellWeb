@@ -85,6 +85,8 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
     this.startRenderLoop();
 
     document.addEventListener('visibilitychange', this.onVisibilityChange);
+    window.addEventListener('offline', this.onOffline);
+    window.addEventListener('online', this.onOnline);
     if (document.hidden) this.onVisibilityChange();
     this.noBlocksSubscription = this.blockService.noBlocks$.subscribe(() => this.jumpToInterestingViewport());
   }
@@ -164,6 +166,12 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
     }
   };
 
+  private readonly onOffline = () => this.blockService.disconnect();
+
+  private readonly onOnline = () => {
+    if (!document.hidden) this.blockService.connect();
+  };
+
   private jumpToInterestingViewport(then = () => {}): void {
     this.httpClient.post<Coordinates>('/gen-api/viewport', this.recentViewports)
       .pipe(timeout(this.requestTimeoutMs), finalize(then))
@@ -179,6 +187,8 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
     this.viewport.destroy();
     this.noBlocksSubscription?.unsubscribe();
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    window.removeEventListener('offline', this.onOffline);
+    window.removeEventListener('online', this.onOnline);
     window.removeEventListener('resize', this.resizeCanvas);
     this.pixelRatioQuery?.removeEventListener('change', this.resizeCanvas);
   }
