@@ -60,7 +60,7 @@ To keep panning, zooming, and drawing smooth, the heavy work — networking, Zst
 - **`AppComponent` & `SettingsComponent`**: Small overlay showing the current coordinates, a cell-scale ruler, and a Settings menu (`O` / `Esc`) backed by `DisplaySettings` in `localStorage` (10 light/dark themes, optional block borders, and smoothing).
 - **`GridViewComponent`**: Draws the world on a full-screen HiDPI `<canvas>` (`devicePixelRatio`-scaled, snapping block edges to whole pixels to avoid faint lines between blocks). Its `requestAnimationFrame` loop skips redraws when nothing has moved or updated.
 - **`Viewport`**: Manages the camera (`cellOffsetX`, `cellOffsetY`, `cellSize`) and all input — mouse drag/wheel zoom, touch pan and pinch-zoom, keyboard controls (`WASD`/Arrows, `+/-`), and stepping through visited views (`,` / `.` or on-screen arrows, asking `POST /gen-api/viewport` for a new spot past either end).
-- **Tab visibility**: If the tab is hidden for more than 10 s on desktop (1 s on touch devices), the socket disconnects to avoid stale connections; coming back reconnects fresh (and jumps to a new viewport if away for more than 6 hours).
+- **Tab visibility**: If the tab is hidden for more than 2 s, the socket disconnects to avoid stale connections; coming back reconnects fresh (and jumps to a new viewport if away for more than 6 hours).
 
 ### 2. Network Worker (`stomp.worker.ts`)
 

@@ -52,7 +52,7 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
   // Retries wait this long, so clients don't keep hammering a server that is struggling.
   private readonly retryDelayMs = 4000;
   // A hidden page lets go of its socket, so coming back always starts on a fresh one.
-  private readonly disconnectAfterHiddenMs = matchMedia('(hover: hover)').matches ? 10_000 : 1_000;
+  private readonly disconnectAfterHiddenMs = 2_000;
   // After this long away the world has moved on: show something new.
   private readonly newViewportAfterHiddenMs = 6 * 60 * 60 * 1000;
   private hiddenAt?: number;
