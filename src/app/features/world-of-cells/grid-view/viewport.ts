@@ -6,12 +6,11 @@ export interface View {
 
 /** The part of the world the canvas shows, and the mouse, touch and keyboard input that moves it. */
 export class Viewport {
-  private readonly initialMinCellSize = 0.5;
-  private readonly initialMaxCellSize = 2.5;
-  cellSize = this.initialMinCellSize + Math.random() * (this.initialMaxCellSize - this.initialMinCellSize);
   // Zoomed out a block of 2000 cells is at least 16 px: further out, going over every block in view takes too long.
   private readonly minCellSize = 0.008;
   private readonly maxCellSize: number = 30;
+  private readonly initialMaxCellSize = 2.5;
+  cellSize = this.randomInitialCellSize();
   width = window.innerWidth;
   height = window.innerHeight - 30;
 
@@ -93,6 +92,11 @@ export class Viewport {
     this.width = width;
     this.height = height;
     this.version++;
+  }
+
+  private randomInitialCellSize(): number {
+    const zoomFraction = (Math.random() + Math.random() + Math.random()) / 3;
+    return this.minCellSize * (this.initialMaxCellSize / this.minCellSize) ** zoomFraction;
   }
 
   // A view saved by an older version can be zoomed out further: zoom in around the centre.
