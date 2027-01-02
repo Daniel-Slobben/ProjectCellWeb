@@ -1,7 +1,7 @@
 import {Component, computed, inject, signal} from '@angular/core';
 import {WorldOfCellsComponent} from './features/world-of-cells/world-of-cells.component';
 import {SettingsComponent} from './features/settings/settings.component';
-import {GearIconComponent} from './shared/icons/gear-icon.component';
+import {PaletteIconComponent} from './shared/icons/palette-icon.component';
 import {ViewCenter} from './shared/view-center';
 import {DisplaySettings} from './shared/display-settings';
 
@@ -12,7 +12,7 @@ const compact = new Intl.NumberFormat('en', {notation: 'compact', maximumSignifi
   selector: 'app-root',
   templateUrl: 'app.component.html',
   styleUrls: ['app.component.css'],
-  imports: [WorldOfCellsComponent, SettingsComponent, GearIconComponent],
+  imports: [WorldOfCellsComponent, SettingsComponent, PaletteIconComponent],
 })
 export class AppComponent {
   protected readonly settingsOpen = signal(false);
