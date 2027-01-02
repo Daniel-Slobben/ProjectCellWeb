@@ -119,6 +119,7 @@ export class GridViewComponent implements AfterViewInit, OnDestroy {
       .subscribe({
         next: (viewport) => {
           this.saveView();
+          this.viewport.cellSize = this.viewport.randomInitialCellSize();
           this.goToViewport(viewport);
           if (step === 1) {
             this.views.push(this.viewport.view);

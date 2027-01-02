@@ -94,7 +94,7 @@ export class Viewport {
     this.version++;
   }
 
-  private randomInitialCellSize(): number {
+  randomInitialCellSize(): number {
     const zoomFraction = (Math.random() + Math.random() + Math.random()) / 3;
     return this.minCellSize * (this.initialMaxCellSize / this.minCellSize) ** zoomFraction;
   }
